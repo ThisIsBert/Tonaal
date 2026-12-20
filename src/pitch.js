@@ -1,0 +1,84 @@
+export const clamp = (x, min, max) => Math.min(max, Math.max(min, x))
+export const midi = hz => 69 + 12 * Math.log2(hz / 440)
+export const frequency = note => 440 * 2 ** ((note - 69) / 12)
+export const noteName = n => ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','H'][n % 12] + (Math.floor(n/12) - 1)
+export const black = n => [1,3,6,8,10].includes(n % 12)
+
+export function indexAt(points, time) {
+  let lo = 0, hi = points.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (points[mid].time < time) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
+// A null frequency breaks the line. Never interpolate across missing frames.
+export function pitchAt(points, time) {
+  const i = indexAt(points, time)
+  const a = points[i-1], b = points[i]
+  if (b?.time === time) return b.hz
+  if (!a?.hz || !b?.hz || b.time - a.time > .08) return null
+  return a.hz + (b.hz-a.hz) * (time-a.time) / (b.time-a.time)
+}
+
+export function smoothedNote(points, i, ms) {
+  if (!points[i]?.hz) return null
+  let sum = midi(points[i].hz), weight = 1
+  if (ms > 0) {
+    for (const dir of [-1, 1]) {
+      for (let j=i+dir; points[j]?.hz; j+=dir) {
+        const w = 1 - Math.abs(points[j].time - points[i].time) * 1000 / ms
+        if (w <= 0 || Math.abs(points[j].time - points[j-dir].time) > .08) break
+        sum += w * midi(points[j].hz)
+        weight += w
+      }
+    }
+  }
+  return sum / weight
+}
+
+// YIN on a rolling window. Average before decimation to keep the cost per hop
+// small even when a device uses 96 kHz. The raw recording stays at input rate.
+export function detector(rate) {
+  const stride = Math.max(1, Math.round(rate / 12000))
+  const sr = rate / stride
+  const maxLag = Math.ceil(sr / 58)
+  const minLag = Math.floor(sr / 1400)
+  const size = Math.round(sr * .028)
+  const signal = new Float32Array(size + maxLag + 1)
+  const diff = new Float32Array(maxLag + 1)
+  const window = new Float32Array(signal.length * stride)
+  function push(block) {
+    if (block.length >= window.length) window.set(block.subarray(block.length-window.length))
+    else {
+      window.copyWithin(0, block.length)
+      window.set(block, window.length - block.length)
+    }
+    let energy = 0
+    for (let i=0,k=0; i<signal.length; i++) {
+      let v = 0
+      for (let j=0; j<stride; j++) v += window[k++]
+      signal[i] = v / stride
+      energy += signal[i] ** 2
+    }
+    if (energy / signal.length < .000012) return null
+    let cumulative = 0
+    diff[0] = 1
+    for (let lag=1; lag<=maxLag; lag++) {
+      let d = 0
+      for (let j=0; j<size; j++) d += (signal[j]-signal[j+lag]) ** 2
+      cumulative += d
+      diff[lag] = cumulative ? d * lag / cumulative : 1
+      const k = lag - 1
+      if (k >= minLag && diff[k] < .16 && diff[k] < diff[lag] && diff[k] <= diff[k-1]) {
+        const shift = .5 * (diff[k-1]-diff[lag]) / (diff[k-1]+diff[lag]-2*diff[k])
+        const hz = sr / (k + shift)
+        return hz < 58 || hz > 1400 ? null : hz
+      }
+    }
+    return null
+  }
+  return { push, delay: window.length / rate / 2 }
+}

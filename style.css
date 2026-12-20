@@ -1,0 +1,200 @@
+:root {
+  color-scheme: dark;
+  --bg: #0c0e13;
+  --panel: #15181f;
+  --edge: #2b2e38;
+  --muted: #99a2b3;
+  --mint: #47ebce;
+  --red: #ff5967;
+  --side: clamp(16px, 2.5vw, 52px);
+  font: 15px/1.35 "Segoe UI", system-ui, sans-serif;
+  color: #f3f5fa;
+  background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) max(env(safe-area-inset-right),var(--side)) env(safe-area-inset-bottom) max(env(safe-area-inset-left),var(--side));
+  overflow: hidden;
+  overscroll-behavior: none;
+  user-select: none;
+}
+header, h1, nav, button, .toolbar, .tracks, .tools, #layers, .transport, .pitch, .timing, .row, .heading, .actions, label {
+  display: flex;
+  align-items: center;
+}
+header, .toolbar, .heading, label { justify-content: space-between }
+header { height: clamp(68px, 9.5vh, 90px); flex-shrink: 0 }
+h1 { margin: 0; gap: 12px; font-size: 27px; letter-spacing: -1.1px; font-weight: 680 }
+h1 svg { width: 37px; height: 37px; stroke: var(--mint); stroke-width: 3.8; stroke-linecap: round; overflow: visible }
+button, input { font: inherit; color: inherit; border: 0 }
+button {
+  background: transparent;
+  border-radius: 9px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 9px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 550;
+  gap: 9px;
+  justify-content: center;
+  color: #d3d8e2;
+  transition: color .14s, background .14s, transform .14s;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+button svg { width: 20px; height: 20px; flex: none }
+button:focus-visible, canvas:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px }
+button:disabled { opacity: .4; cursor: default }
+@media (hover: hover) {
+  button:enabled:hover { background-color: #ffffff10; color: white }
+  button.danger:hover { background: #ff59671c; color: var(--red) }
+}
+button:enabled:active { transform: scale(.93) }
+button[aria-pressed=true], button.active { background: #47ebce14; color: var(--mint) }
+nav { gap: 13px }
+#mic { border: 1px solid var(--edge); border-radius: 24px; padding: 0 16px; font-size: 13px; min-height: 36px }
+#mic[aria-pressed=true] { border-color: #47ebce50 }
+#mic[aria-pressed=true]:disabled { opacity: 1 }
+#mic svg { width: 17px }
+.divider { width: 1px; height: 23px; margin: 0 6px; background: var(--edge) }
+#settings svg { width: 22px; height: 22px }
+main, #studio { flex: 1; min-height: 0; display: flex; flex-direction: column }
+#studio { border-radius: 16px; border: 1px solid var(--edge); overflow: hidden; background: var(--panel) }
+.toolbar { padding: 0 14px 0 16px; height: 58px; flex: none; border-bottom: 1px solid #ffffff0f }
+.tracks { gap: 10px; min-width: 0 }
+#mixer { padding: 0 8px; min-width: 0; color: white; gap: 11px }
+#mixer svg { width: 16px; color: var(--muted) }
+#trackName, .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.dot { height: 10px; width: 10px; border-radius: 50%; flex: none; background: var(--mint) }
+#layers { gap: 5px }
+#layers:empty { display: none }
+#add { color: #afb7c7; min-height: 32px; font-size: 13px; gap: 6px; border: 1px dashed #424754; border-radius: 7px; padding: 0 11px }
+#add svg { width: 16px }
+.tools button { color: #b7c0d0 }
+.tools .divider { height: 20px; margin: 0 10px }
+#chart { flex: 1; width: 100%; min-height: 0; touch-action: none; cursor: crosshair }
+footer { height: clamp(102px, 14vh, 140px); flex: none; display: grid; align-items: center; grid-template-columns: 1fr auto 1fr; padding: 0 clamp(0px,1.5vw,26px) }
+.pitch { gap: 15px }
+#note { font-size: 46px; font-weight: 620; line-height: 1.15; letter-spacing: -1.8px }
+.pitch div { display: grid; gap: 2px; font-size: 14px; color: var(--muted); font-weight: 500 }
+#cents { color: var(--mint); font-weight: 600 }
+.transport { gap: clamp(12px,1.55vw,28px) }
+.transport button { min-width: 44px; min-height: 44px; color: #c5ccda }
+.transport button svg { width: 22px; height: 22px }
+#play { background: #292d38; color: white; height: 56px; width: 56px; border-radius: 100% }
+#play:enabled:hover { background: #363b48 }
+#play svg { height: 26px; width: 26px }
+#record { border-radius: 100%; width: 68px; height: 68px; border: 2px solid #ff6470; padding: 5px; background: transparent }
+#record span { width: 100%; height: 100%; border-radius: 100%; background: var(--red); transition: .2s }
+#record:hover span { background: #ff7781 }
+#record.running span { border-radius: 5px; width: 46%; height: 46% }
+#record.running { box-shadow: 0 0 18px #ff596729 }
+#clear:enabled:hover { color: var(--red) }
+.timing { justify-content: flex-end; gap: 20px }
+#clock { font-size: 17px; font-weight: 550; white-space: pre; letter-spacing: .3px }
+.total { font-size: 14px; color: var(--muted); font-weight: 450 }
+#save { border: 1px solid #303541; height: 42px; width: 42px; border-radius: 11px }
+dialog { background: #191c24; padding: 16px 21px 22px; width: min(440px,94vw); border-radius: 18px; border: 1px solid #393e49; color: inherit; max-height: 92dvh; box-shadow: 0 18px 80px #0007 }
+dialog::backdrop { background: #030409a6; backdrop-filter: blur(4px) }
+h2 { font-size: 19px; margin: 0; letter-spacing: -.3px }
+.heading { margin: 0 -8px 14px 0 }
+#content { display: grid; gap: 16px }
+p { margin: 0; font-size: 14px; color: #b6bece; line-height: 1.55; overflow-wrap: anywhere }
+.row, .actions { gap: 8px; min-width: 0 }
+.row + .row { margin-top: 6px }
+.actions { justify-content: flex-end; flex-wrap: wrap }
+.actions button, button.secondary { background: #ffffff09; padding: 0 14px }
+button.primary, button.primary:hover { color: #091c19; background: var(--mint); padding: 0 16px }
+button.danger, #clock.recording { color: var(--red) }
+input[type=text] { padding: 10px; width: 100%; background: #0f1219; border: 1px solid var(--edge); border-radius: 8px }
+select { flex: 1; background: #10131a; color: inherit; border: 1px solid #393e49; border-radius: 8px; padding: 9px; font: inherit }
+label:has(select) { gap: 20px }
+.strip output { white-space: nowrap; min-width: 54px; text-align: right }
+input[type=range] { width: 100%; min-width: 45px; accent-color: var(--mint); cursor: pointer; margin: 8px 0 }
+label { gap: 6px; font-size: 14px }
+output { color: var(--mint) }
+#content > * { min-width: 0 }
+.name { flex: 1; text-align: left; display: block }
+.name small { display: block; color: var(--muted); margin-top: 3px }
+.strip { border-top: 1px solid #ffffff12; padding-top: 12px }
+.strip .row:last-child { color: #c9d1e1; font-size: 14px }
+#toast { position: fixed; bottom: 17%; left: 50%; transform: translateX(-50%); background: #282e39; border: 1px solid #414958; padding: 12px 18px; color: white; border-radius: 12px; width: max-content; max-width: 92%; pointer-events: none; box-shadow: 0 6px 26px #0004; font-size: 14px }
+[hidden] { display: none !important }
+@media(max-width: 940px) {
+  :root { --side: 15px }
+  footer { padding: 0 4px }
+  .transport { gap: 8px }
+  .timing { gap: 8px }
+  .pitch { gap: 9px }
+  #note { font-size: 36px }
+  #clock { font-size: 15px }
+  .total { font-size: 13px }
+}
+@media(max-width: 740px) {
+  :root { --side: 10px }
+  header { height: 62px; padding: 0 3px 0 6px }
+  h1 { font-size: 23px; gap: 8px }
+  h1 svg { width: 29px; height: 30px }
+  nav { gap: 3px }
+  nav .divider, #library span, .tools .divider { display: none }
+  #mic { padding: 0 10px; gap: 6px; font-size: 12px }
+  #studio { border-radius: 12px }
+  .toolbar { height: 48px; padding: 0 4px }
+  .tracks, #mixer { gap: 6px }
+  #mixer { font-size: 13px }
+  #add { padding: 0 6px; gap: 3px; font-size: 12px; min-width: 32px }
+  .tools button { padding: 0; min-width: 34px }
+  footer { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; height: 144px; padding: 0 7px 14px }
+  .transport { grid-area: 2/1/3/3; justify-content: space-evenly }
+  #record { width: 62px; height: 62px }
+  #play { width: 50px; height: 50px }
+  #save { width: 38px; min-width: 38px; height: 38px; min-height: 38px }
+  .pitch div { font-size: 12px }
+  #note { font-size: 33px }
+  .timing { gap: 10px }
+  .tracks:has(#layers:not(:empty)) #add span { display: none }
+}
+@media(max-width: 380px) {
+  #add span, #mic span { display: none }
+  .total { display: block; text-align: right }
+}
+@media(max-width: 575px) and (max-height:520px) {
+  .timing { min-width: 0 !important }
+  #clock { display: none }
+  .pitch { min-width: 0 !important }
+  .pitch div { display: none }
+  .transport { gap: 0 }
+  .transport button { min-width: 35px; padding: 0 6px }
+}
+@media(max-height: 520px) {
+  :root { --side: 10px }
+  header, .toolbar { height: 42px }
+  h1 { font-size: 21px; gap: 8px }
+  h1 svg { width: 26px; height: 26px }
+  footer { display: flex; height: 68px; padding: 0 4px; justify-content: space-between }
+  .transport { gap: 4px }
+  #record { width: 52px; height: 52px; padding: 3px }
+  #play { width: 44px; height: 44px }
+  .total { display: none }
+  #note { font-size: 30px }
+  .pitch div { font-size: 12px }
+  .pitch, .timing { min-width: 120px }
+}
+body.focus header, body.focus #out, body.focus #in, body.focus #fit, body.focus .divider { display: none }
+body.focus { --side: 0px }
+body.focus #studio { border-radius: 0 }
+body.focus footer { height: 80px; padding: 0 12px }
+@media(max-width:740px) and (min-height:521px) {
+  body.focus footer { height: 128px; padding-bottom: 8px }
+}
+@media(max-height:520px) {
+  body.focus footer { height: 59px }
+}

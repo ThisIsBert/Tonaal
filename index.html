@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0e13">
+  <meta name="description" content="Sieh deine Tonhöhe in Echtzeit, nimm deine Stimme auf und singe zu eigenen Referenzspuren.">
+  <title>Tonaal – Gesangstrainer</title>
+  <link rel="icon" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1><svg aria-hidden="true" viewBox="0 0 40 40"><path d="M3 17v6m6-13v20M15 4v32m6-23v14m6-19v24m6-18v12m6-8v4"/></svg>Tonaal</h1>
+    <nav>
+      <button id="mic" aria-pressed="false" title="Live-Mikrofon ein- oder ausschalten"><i data-icon="micOff"></i><span>Mikrofon aus</span></button>
+      <span class="divider"></span>
+      <button id="library" title="Aufnahmen öffnen"><i data-icon="folder"></i><span>Aufnahmen</span></button>
+      <button id="settings" title="Einstellungen"><i data-icon="settings"></i></button>
+    </nav>
+  </header>
+  <main>
+    <section id="studio" aria-label="Tonhöhenverlauf">
+      <div class="toolbar">
+        <div class="tracks">
+          <button id="mixer" title="Spuren und Lautstärke"><b class="dot"></b><span id="trackName">Beispiel</span><i data-icon="chevron"></i></button>
+          <div id="layers"></div>
+          <button id="add" title="Referenz hinzufügen"><i data-icon="plus"></i><span>Referenz</span></button>
+        </div>
+        <div class="tools">
+          <button id="out" title="Verkleinern"><i data-icon="minus"></i></button>
+          <button id="in" title="Vergrößern"><i data-icon="plus"></i></button>
+          <button id="fit" title="Ansicht einpassen"><i data-icon="fit"></i></button>
+          <span class="divider"></span>
+          <button id="full" title="Vollbild"><i data-icon="full"></i></button>
+        </div>
+      </div>
+      <canvas id="chart" tabindex="0" aria-label="Klaviatur und Tonhöhenverlauf. Tippen zum Springen, ziehen zum Verschieben, mit zwei Fingern zoomen. Pfeiltasten zum Navigieren."></canvas>
+    </section>
+    <footer>
+      <div class="pitch">
+        <strong id="note">–</strong>
+        <div><span id="cents">– ct</span><span id="hz">– Hz</span></div>
+      </div>
+      <div class="transport">
+        <button id="back" title="Zum Anfang"><i data-icon="back"></i></button>
+        <button id="play" title="Wiedergabe"><i data-icon="play"></i></button>
+        <button id="record" title="Aufnahme starten"><span></span></button>
+        <button id="loop" title="Schleife markieren" aria-pressed="false"><i data-icon="repeat"></i></button>
+        <button id="clear" title="Spur leeren"><i data-icon="trash"></i></button>
+      </div>
+      <div class="timing">
+        <div id="clock"><span id="time"></span><span class="total"> / <span id="duration"></span></span></div>
+        <button id="save" title="Aufnahme speichern"><i data-icon="save"></i></button>
+      </div>
+    </footer>
+  </main>
+  <dialog id="dialog" aria-labelledby="heading">
+    <div class="heading"><h2 id="heading"></h2><button id="close" title="Schließen"><i data-icon="close"></i></button></div>
+    <div id="content"></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
