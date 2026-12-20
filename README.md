@@ -18,6 +18,20 @@ Der **Spurname** öffnet die Lautstärke- und Stummschaltung für die eigene Sti
 
 In den **Einstellungen** lässt sich die Anzeige glätten. Tonaal nutzt die vom Browser gemeldeten Latenzen. Erscheint deine Stimme gegenüber der Referenz zum Beispiel 50 ms zu spät, erhöhe die Korrektur vor der nächsten Aufnahme um 50 ms. Nicht alle Geräte melden die gesamte Verzögerung.
 
+## Musik als Referenz
+
+1. Öffne **+ Referenz → Musik importieren → Datei auswählen**. Du kannst Audio oder ein Video mit Tonspur verwenden. MP3, WAV, FLAC, M4A, Ogg, MP4 und WebM hängen von den Decodern des Browsers ab. Für einen freigegebenen Browser-Tab gibt es am PC zusätzlich **Tab-Audio aufnehmen**. Wähle im Freigabedialog den Tab und aktiviere die Audiofreigabe. Tonaal zeichnet ausschließlich den Ton auf. Nutze Inhalte, die du aufnehmen und verarbeiten darfst.
+2. Gib Anfang und Ende in Sekunden ein und höre den Ausschnitt vor. Zum Ausprobieren reichen 15–30 Sekunden mit deutlicher Gesangsstimme. Die maximale Auswahl beträgt 20 Minuten. Auch bei einer kurzen Auswahl decodiert der Browser zuerst die gesamte Datei. Bei Speicherproblemen am Smartphone hilft es, die Datei vorher zu kürzen oder sie am PC zu analysieren.
+3. **Analyse starten** lädt beim ersten Mal die lokale Laufzeit (ca. 15 MB) und das RMVPE-Modell (ca. 186 MB). Der Browser ruft das Modell von Hugging Face ab. Der Anbieter erhält dabei die üblichen Verbindungsdaten. Deine Musik, die Aufnahme und die Kurve verlassen Tonaal dabei nicht. Bei ausreichend Speicher bleiben Modell und Laufzeit für weitere Analysen offline verfügbar.
+4. Lass den Tab während der Analyse geöffnet. Nach dem ersten Abschnitt erscheint eine Schätzung der Restzeit. Mit **Abbrechen** beendest du die Analyse. Das Ergebnis enthält die Musik inklusive Gesang und eine geschätzte Melodiekurve. Mehrere Stimmen, markante Instrumente und Hintergrundgeräusche können falsche Töne oder Lücken verursachen.
+5. Benenne die Referenz und öffne sie. Optional bleibt sie unter **Aufnahmen** gespeichert. Über den Spurnamen regelst du Lautstärke und Oktavlage. Bei mehr als 30 Sekunden kannst du mit dem Regler unter der Grafik im Stück springen. Eine neue Aufnahme startet bei Beginn des importierten Ausschnitts.
+
+### Zwischen PC und Smartphone wechseln
+
+Tippe auf den Spurnamen und dann auf den Download-Pfeil der gewünschten Spur. Eine **.tonaal**-Datei enthält Titel, Kurve, Lautstärke, Oktavlage und die aktuelle Schleife, sofern diese innerhalb der Spur liegt. Audio ist optional. Ohne Tonspur ist die Datei deutlich kleiner und die Kurve läuft als stumme Referenz. Auf dem anderen Gerät importierst du die Datei genauso wie Musik. Dafür ist kein Modell erforderlich.
+
+Tonaal hat keinen YouTube-Link-Downloader und kann die Offline-Downloads von YouTube Premium nicht öffnen. Gesangstrennung, Instrumentalversionen und unabhängige Änderungen von Tonart und Tempo gehören nicht zum aktuellen Funktionsumfang.
+
 ## Installation und Daten
 
 Öffne Tonaal einmal mit Internetverbindung. Danach kann die App über den Service Worker offline starten. Auf Android lässt sie sich über das Browsermenü installieren. Das Mikrofon wird erst bei Live-Ansicht oder Aufnahme angefordert.
@@ -28,16 +42,21 @@ Die Erkennung ist auf eine einzelne Stimme ausgelegt. Hintergrundmusik, Raumhall
 
 ## Entwicklung
 
-Die App besteht aus statischen Dateien ohne Build-Schritt oder externe Laufzeitabhängigkeiten. Im Repository starten und `http://localhost:8029/` öffnen.
+Die App besteht aus statischen Dateien ohne Build-Schritt. Im Repository starten und `http://localhost:8029/` öffnen. Die Tests laufen mit Node.js 24.
 
 ```sh
 python -m http.server 8029 --bind 127.0.0.1
-node --test test/tonaal.test.mjs
+node --test test/tonaal.test.mjs test/music.test.mjs
 ```
 
 GitHub Pages veröffentlicht den Stamm von `main`. Alle App-Pfade sind relativ. Bei Änderungen die Cache-Version in `sw.js` erhöhen und neue Laufzeitdateien zur Liste hinzufügen. Vor dem Test einer neuen Version alte Tabs schließen.
 
 - `src/capture.js` sammelt im AudioWorklet Mono-Blöcke mit Zeitstempel. `src/audio.js` setzt Segmente, Latenzkorrektur und synchrone Wiedergabe über dieselbe AudioContext-Uhr um.
 - `src/pitch.js` nutzt eine YIN-Variante mit Energie- und Periodizitätsprüfung. Die Kurve enthält aufsteigend geordnete `{ time, hz }`-Punkte in Sekunden ab Spuranfang. `hz: null` unterbricht die Linie. Die Darstellung in `src/chart.js` berechnet die kontinuierliche Halbtonposition erst beim Zeichnen.
-- `src/store.js` speichert Metadaten, Kurven und Audio (`{ rate, samples }` mit Mono-Float32-PCM) in getrennten Objektspeichern innerhalb einer Transaktion. `src/exercise.js` und `src/example.js` erzeugen Spuren im selben Format.
-- Musikimport, Gesangstrennung, KI-Analyse und unabhängige Änderungen von Tonart und Tempo sind mögliche spätere Erweiterungen.
+- `src/store.js` speichert Metadaten, Kurven und Audio (Float32-PCM, optional mit rechtem Kanal) in getrennten Objektspeichern innerhalb einer Transaktion. `src/portable.js` beschreibt das versionierte Austauschformat mit optionalem PCM16-Audio. Eine Minute Stereo bei 44,1 kHz belegt knapp 21 MB in IndexedDB und 11 MB im Export.
+- `src/media.js` erzeugt eine Mono-Kopie mit 16 kHz. `src/analysis-worker.js` verwendet ONNX Runtime Web auf der CPU (WebAssembly, ein Thread). `src/rmvpe.js` verarbeitet je 256 Zielbilder mit jeweils 32 Kontextbildern links und rechts. Die Ausgabe hat 10 ms Zeitauflösung. Eingebettete Prüfwerte in `src/model.js` sichern Modellversion und Laufzeit ab.
+
+### Quellen und Lizenzen
+
+- [RMVPE von Wei et al.](https://arxiv.org/abs/2306.15412), [ONNX-Export von Scicom](https://huggingface.co/Scicom-intl/rmvpe-onnx/tree/df25b8a1296f183d0bd8ddabeb616f0dcbf26d54). RVC-Gewichte und Export unter [MIT](vendor/LICENSE-rmvpe-onnx.txt), ursprüngliches Projekt unter [Apache 2.0](vendor/LICENSE-rmvpe-original.txt). Die Gewichte werden erst auf Anforderung geladen.
+- [ONNX Runtime Web 1.31.1](https://www.npmjs.com/package/onnxruntime-web/v/1.31.1). Die beiden Dateien `ort.wasm.bundle.min.mjs` und `ort-wasm-simd-threaded.wasm` stammen unverändert aus dem Verzeichnis `dist` des npm-Pakets. [MIT-Lizenz](vendor/LICENSE-onnxruntime.txt) und [Drittlizenzen](vendor/ThirdPartyNotices.txt).

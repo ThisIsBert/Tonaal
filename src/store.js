@@ -33,6 +33,9 @@ export const remove = id => run('readwrite', (...stores) => {
 export async function save(track, name) {
   const id = crypto.randomUUID()
   const meta = {id,name,duration:track.duration,created:Date.now()}
+  if (track.kind) Object.assign(meta,{
+    kind:track.kind,volume:track.volume??1,octave:track.octave??0,loop:track.loop??null
+  })
   await run('readwrite', (info,curves,audio) => {
     info.add(meta,id)
     curves.add(track.points,id)

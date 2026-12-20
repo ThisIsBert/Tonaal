@@ -71,13 +71,14 @@ export class Engine {
     const length = Math.max(0,...tracks.map(t => t.duration))
     for (const track of tracks) {
       if (!track.audio) continue
-      const {rate,samples} = track.audio
+      const {rate,samples,right} = track.audio
       // Looping short layers need trailing silence to stay in phase.
       const size = loop ? Math.max(samples.length,Math.ceil(length*rate)) : samples.length
       let buffer = this.buffers.get(samples)
       if (!buffer || buffer.length !== size) {
-        buffer = ctx.createBuffer(1, size, rate)
+        buffer = ctx.createBuffer(right ? 2 : 1, size, rate)
         buffer.copyToChannel(samples,0)
+        if (right) buffer.copyToChannel(right,1)
         this.buffers.set(samples,buffer)
       }
       const source = ctx.createBufferSource(), gain = ctx.createGain()

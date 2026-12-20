@@ -5,12 +5,13 @@ import { clamp, frequency, midi, noteName, pitchAt } from './pitch.js'
 import { Chart, clock, total } from './chart.js'
 import { Engine, Take, playbackTime } from './audio.js'
 import * as db from './store.js'
+import { importDialog, exportDialog } from './importer.js'
 
 const $ = id => document.getElementById(id)
 const engine = new Engine()
 const colors = ['#b29aff','#ffb963','#ff829e','#91c8ff','#e1e98a','#fb94fa']
 const layer = (track={}, color='#47ebce') => ({
-  name:'Stimme',duration:0,points:[],...track,color,volume:1,muted:false,octave:0
+  name:'Stimme',duration:0,points:[],volume:1,muted:false,octave:0,...track,color
 })
 function pref(key, fallback) {
   try { return Number(localStorage.getItem('tonaal.'+key) ?? fallback) }
@@ -50,12 +51,17 @@ function render() {
   $('hz').textContent=n ? s.hz.toFixed(1).replace('.',',')+' Hz' : '– Hz'
   $('time').textContent=clock(s.pos)
   $('duration').textContent=clock(total(s))
+  if (!$('position').hidden) $('position').value=s.pos
   chart.draw()
 }
 function controls() {
   const rec=recording(), playing=s.mode==='play', mic=listening()
-  $('trackName').textContent=s.main.name
-  $('layers').replaceChildren(...s.refs.map(t=>{
+  const guide=!mic && !s.main.duration && s.refs[0]?.kind ? s.refs[0] : null
+  $('trackName').textContent=(guide || s.main).name
+  $('mixer').querySelector('.dot').style.background=(guide || s.main).color
+  $('position').hidden=mic || total(s)<=30
+  $('position').max=total(s)
+  $('layers').replaceChildren(...s.refs.filter(t=>t!==guide).map(t=>{
     const dot=document.createElement('b')
     dot.className='dot'
     dot.style.background=t.color
@@ -125,6 +131,15 @@ function setLoop(range) {
   s.loop=range
   seek(s.pos)
   controls()
+}
+$('position').oninput=()=>{
+  const time=Number($('position').value)
+  if (s.loop && (time<s.loop[0] || time>=s.loop[1])) {
+    s.loop=null
+    $('loop').setAttribute('aria-pressed',false)
+  }
+  chart.start=clamp(time-chart.span*.5,0,Math.max(0,total(s)-chart.span))
+  seek(time)
 }
 $('loop').onclick=()=>{
   if (s.loop) return setLoop(null)
@@ -355,9 +370,13 @@ function attach(track) {
   if (!addRef(track)) return
   // The initial example should not play along with a newly selected guide.
   if (s.main.id==='demo' || (track.id && s.main.id===track.id)) s.main=layer()
-  s.loop=null
-  s.pos=0
+  s.loop=track.loop || null
+  s.pos=s.loop?.[0] || 0
   chart.fit()
+  if (chart.span>30) {
+    chart.span=12
+    chart.start=Math.max(0,s.pos-2)
+  }
   controls()
 }
 function promote() {
@@ -392,6 +411,12 @@ function exerciseDialog() {
 async function library(asRef=false) {
   show(asRef?'Referenz hinzufügen':'Aufnahmen','')
   if (asRef && s.refs.length<colors.length) {
+    const music=document.createElement('button')
+    music.className='primary'
+    music.id='music'
+    music.textContent='Musik importieren'
+    music.onclick=()=>{halt();importDialog(show,attach,toast)}
+    content.append(music)
     const create=document.createElement('button')
     create.className='secondary'
     create.textContent='Übung erstellen'
@@ -425,7 +450,8 @@ async function library(asRef=false) {
     open.className='name'
     open.textContent=info.name
     const details=document.createElement('small')
-    details.textContent=clock(info.duration)+' · '+(info.created?new Date(info.created).toLocaleDateString('de-DE'):'Synthetische Melodie')
+    const kind=info.kind==='curve'?'Kurve · ':info.kind==='music'?'Musik · ':''
+    details.textContent=kind+clock(info.duration)+' · '+(info.created?new Date(info.created).toLocaleDateString('de-DE'):'Synthetische Melodie')
     open.append(details)
     const load=async ref=>{
       try {
@@ -438,7 +464,7 @@ async function library(asRef=false) {
         else guard(()=>{s.main=layer(track);reset()})
       } catch { msg.textContent='Öffnen fehlgeschlagen.' }
     }
-    open.onclick=()=>load(asRef)
+    open.onclick=()=>load(asRef || !!info.kind)
     row.append(open,button('Als Referenz hinzufügen',asRef?'plus':'layers',()=>load(true)))
     if (info.id!=='demo' && !asRef) row.append(button('Gespeicherte Aufnahme löschen','trash',()=>{
       show('Aufnahme löschen?',`<p id="question"></p><div class="actions"><button id="cancel">Abbrechen</button><button class="danger" id="delete">Löschen</button></div>`)
@@ -497,9 +523,20 @@ function mixer() {
       const name=document.createElement('span')
       name.className='name'
       name.textContent='Kurve · '+(track.octave>0?'+':'')+track.octave+' Okt.'
-      const shift=dir=>{track.octave=clamp(track.octave+dir,-3,3);chart.fit();mixer()}
+      const shift=dir=>{
+        track.octave=clamp(track.octave+dir,-3,3)
+        const {start,span}=chart
+        chart.fit()
+        Object.assign(chart,{start,span})
+        render()
+        mixer()
+      }
       row.append(name,button('Oktave tiefer','minus',()=>shift(-1)),button('Oktave höher','plus',()=>shift(1)))
       strip.append(row)
+    }
+    if (track.duration && !listening()) {
+      const download=button('Referenz exportieren','download',()=>exportDialog(track,s.loop,show))
+      strip.firstElementChild.insertBefore(download,strip.querySelector('button[title="Referenz entfernen"]'))
     }
     content.append(strip)
   }
