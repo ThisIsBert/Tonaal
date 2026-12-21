@@ -41,19 +41,54 @@ export async function toMono16k(audio) {
 
 export const canShare = !!(globalThis.navigator?.mediaDevices?.getDisplayMedia && globalThis.MediaRecorder)
 
+export const tabHint = 'Wähle oben „Microsoft Edge-Registerkarte“ oder „Chrome-Tab“. Markiere den Tab in der Liste, aktiviere den Ton und klicke auf „Teilen“.'
+
+// Only the browser controls the picker. Prefer a tab and never record
+// a window or the entire desktop, even if the browser ignores those hints.
+export async function requestTab(devices=navigator.mediaDevices) {
+  const policy=globalThis.document?.permissionsPolicy ?? globalThis.document?.featurePolicy
+  if (policy?.features?.().includes('display-capture') && !policy.allowsFeature('display-capture')) {
+    throw Error('Diese Seite darf keine Freigabe anfordern. Öffne Tonaal direkt in einem eigenen Browser-Tab.')
+  }
+  try {
+    return await devices.getDisplayMedia({
+      video:{displaySurface:'browser'}, audio:true,
+      selfBrowserSurface:'exclude', systemAudio:'exclude'
+    })
+  } catch (e) {
+    const hint = {
+      NotAllowedError:'Der Browser hat keine Freigabe erteilt. Öffne Tonaal und die Quelle in zwei Tabs desselben Browsers. '+tabHint,
+      InvalidStateError:'Aktiviere den Tonaal-Tab und starte die Freigabe dort erneut.',
+      NotReadableError:'Der Browser konnte den ausgewählten Tab nicht lesen. Prüfe die Freigabe mit einem anderen Tab.'
+    }[e.name]
+    if (hint) throw Error(hint,{cause:e})
+    throw e
+  }
+}
+
+export function tabTracks(stream) {
+  const video=stream.getVideoTracks()[0]
+  const audio=stream.getAudioTracks()[0]
+  const surface=video?.getSettings().displaySurface
+  if (surface==='window' || surface==='monitor') {
+    throw Error('Du hast ein Fenster oder einen Bildschirm freigegeben. '+tabHint)
+  }
+  if (surface!=='browser') {
+    throw Error('Der Browser meldet keinen einzelnen Tab. Verwende Edge oder Chrome am PC und wähle dort die Registerkarte.')
+  }
+  if (!audio || audio.readyState==='ended') {
+    throw Error('Der Tab wurde ohne Ton freigegeben. Aktiviere im Freigabefenster den Schalter für Tab-Audio. Ist er gesperrt, teste die Freigabe mit einem zweiten Tonaal-Tab.')
+  }
+  return {video,audio}
+}
+
 export async function recordTab(signal, started) {
   let stream
   const disconnect=()=>stream?.getTracks().forEach(t=>t.stop())
   try {
-    stream=await navigator.mediaDevices.getDisplayMedia({
-      video:true,audio:true,preferCurrentTab:false,selfBrowserSurface:'exclude',systemAudio:'exclude'
-    })
+    stream=await requestTab()
     signal.throwIfAborted()
-    const audio=stream.getAudioTracks()[0]
-    const video=stream.getVideoTracks()[0]
-    if (video.getSettings().displaySurface!=='browser' || !audio) {
-      throw Error('Wähle einen Browser-Tab und aktiviere „Tab-Audio teilen“.')
-    }
+    const {audio,video}=tabTracks(stream)
     const recorder=new MediaRecorder(new MediaStream([audio]))
     const chunks=[]
     return await new Promise((resolve,reject)=>{

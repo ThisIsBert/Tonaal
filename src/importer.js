@@ -1,6 +1,6 @@
 import { analyze, downloadSize } from './model.js'
 import { pack, unpack } from './portable.js'
-import { canShare, recordTab, decodeFile, clip, toMono16k } from './media.js'
+import { canShare, recordTab, decodeFile, clip, toMono16k, tabHint } from './media.js'
 import { clock } from './chart.js'
 import { save } from './store.js'
 
@@ -57,11 +57,18 @@ export function importDialog(show,attach,toast) {
   }
   dialog.addEventListener('close',cancel,{once:true})
   const active=()=>dialog.open && !signal.aborted
-  function error(e) {
+  function error(e,tab=false) {
     if (!active()) return
     clearInterval(timer)
-    show('Import fehlgeschlagen','<p id="issue"></p><div class="actions"><button class="secondary" id="retry">Erneut versuchen</button></div>')
-    $('issue').textContent=e.name==='NotAllowedError' ? 'Freigabe abgebrochen oder nicht erlaubt.' : e.message
+    show(tab?'Tab-Aufnahme fehlgeschlagen':'Import fehlgeschlagen','<p id="issue"></p><div class="actions"><button class="secondary" id="retry">Erneut versuchen</button></div>')
+    $('issue').textContent=e.message
+    if (tab && (e.cause || e instanceof DOMException)) {
+      const original=e.cause || e
+      const detail=document.createElement('p')
+      detail.className='strip'
+      detail.textContent=original.name+' · '+original.message
+      $('issue').after(detail)
+    }
     $('retry').onclick=choose
   }
   function status(title) {
@@ -199,17 +206,22 @@ export function importDialog(show,attach,toast) {
       })
       clearInterval(timer)
       await open(file)
-    } catch (e) { error(e) }
+    } catch (e) { error(e,true) }
   }
   function choose() {
+    const firefox=/Firefox\//.test(navigator.userAgent)
     show('Musik importieren',`
       <button class="primary" id="pick">Datei auswählen</button>
       <input hidden type="file" id="audioFile" accept="audio/*,video/*,application/octet-stream,.tonaal,.mp3,.m4a,.mp4,.wav,.ogg,.flac,.webm">
       <p>Audio, Video oder .tonaal · Die Analyse läuft auf deinem Gerät. Fertige Tonaal-Dateien öffnen sich ohne KI-Download.</p>
-      ${canShare?'<div class="strip"><button class="secondary" id="tabAudio">Tab-Audio aufnehmen</button></div><p>Für freigegebene Inhalte in einem anderen Browser-Tab. Beim Teilen auch den Ton auswählen.</p>':''}`)
+      ${canShare?'<div class="strip"><button class="secondary" id="tabAudio">Tab-Audio aufnehmen</button></div><p id="tabHint"></p>':''}`)
     $('pick').onclick=()=>$('audioFile').click()
     $('audioFile').onchange=e=>open(e.target.files[0])
-    if(canShare) $('tabAudio').onclick=share
+    if(canShare) {
+      $('tabHint').textContent=firefox ? 'Firefox unterstützt derzeit kein Tab-Audio. Öffne beide Tabs in Edge oder Chrome am PC.' : tabHint
+      $('tabAudio').disabled=firefox
+      $('tabAudio').onclick=share
+    }
   }
   choose()
 }

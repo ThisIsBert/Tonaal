@@ -1,4 +1,4 @@
-const cacheName = 'tonaal-app-v4'
+const cacheName = 'tonaal-app-v5'
 const files = [
   './src/importer.js','./src/media.js','./src/model.js','./src/rmvpe.js','./src/portable.js',
   './src/analysis-worker.js','./vendor/ort.wasm.bundle.min.mjs',

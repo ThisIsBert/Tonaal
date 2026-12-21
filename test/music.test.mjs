@@ -2,7 +2,34 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pack, unpack } from '../src/portable.js'
 import { decodePitch, estimate } from '../src/rmvpe.js'
-import { clip } from '../src/media.js'
+import { clip, requestTab, tabTracks } from '../src/media.js'
+
+test('tab request prefers a single browser tab and distinguishes a denied picker',async()=>{
+  const denied=new DOMException('Permission denied','NotAllowedError')
+  let constraints
+  await assert.rejects(requestTab({getDisplayMedia:config=>{
+    constraints=config
+    throw denied
+  }}),e=>e.cause===denied && e.message.includes('keine Freigabe'))
+  assert.equal(constraints.video.displaySurface,'browser')
+  assert.equal(constraints.audio,true)
+  assert.equal(constraints.systemAudio,'exclude')
+})
+
+test('rejects windows, screens and silent tab shares before starting a recorder',()=>{
+  const stream=(surface,audio)=>({
+    getVideoTracks:()=>[{getSettings:()=>({displaySurface:surface})}],
+    getAudioTracks:()=>audio?[audio]:[]
+  })
+  const audio={readyState:'live'}
+  for (const surface of ['window','monitor']) {
+    assert.throws(()=>tabTracks(stream(surface,audio)),/Fenster oder einen Bildschirm/)
+  }
+  assert.throws(()=>tabTracks(stream(undefined,audio)),/keinen einzelnen Tab/)
+  assert.throws(()=>tabTracks(stream('browser')),/ohne Ton/)
+  assert.throws(()=>tabTracks(stream('browser',{readyState:'ended'})),/ohne Ton/)
+  assert.equal(tabTracks(stream('browser',audio)).audio,audio)
+})
 
 const track={
   name:'Mélodie · ÄÖÜ', duration:.5, octave:-1, volume:.74,
