@@ -3,7 +3,9 @@ import { example } from './example.js'
 import { exercise, exercises } from './exercise.js'
 import { clamp, frequency, midi, noteName, pitchAt } from './pitch.js'
 import { Chart, clock, total } from './chart.js'
-import { Engine, Take, playbackTime } from './audio.js'
+import { Engine, Take, playbackTime, microphoneError } from './audio.js'
+import { microphonePanel, selectedInput } from './microphone.js'
+import { curveFor } from './harmonics.js'
 import * as db from './store.js'
 import { importDialog, exportDialog } from './importer.js'
 
@@ -19,7 +21,8 @@ function pref(key, fallback) {
 }
 const s = {
   main: layer(example()), refs: [], mode:'idle', pos:6.4, hz:null, pressed:null, loop:null,
-  smooth:pref('smooth',30), correction:pref('correction',0), dirty:false
+  smooth:pref('smooth',30), correction:pref('correction',0), dirty:false,
+  harmonics:!!pref('harmonics',1), input:selectedInput()
 }
 const chart = new Chart($('chart'), s, { seek, loop:setLoop, key })
 const recording = () => s.mode==='record' || s.mode==='paused'
@@ -42,7 +45,7 @@ function label(id,text,symbol) {
 function render() {
   const own = s.main
   const active = !own.duration && s.refs.length ? s.refs[0] : own
-  const raw = pitchAt(active.points,s.pos)
+  const raw = pitchAt(curveFor(active,s.harmonics),s.pos)
   s.hz = s.pressed ? frequency(s.pressed) : listening() ? latest : raw && raw * 2 ** active.octave
   const n = s.hz && midi(s.hz)
   const cent = n && Math.round((n-Math.round(n))*100)
@@ -70,6 +73,7 @@ function controls() {
   $('mic').setAttribute('aria-pressed',mic)
   $('mic').innerHTML=icon(mic?'mic':'micOff')+'<span>'+(mic?'Mikrofon an':'Mikrofon aus')+'</span>'
   $('mic').disabled=rec || pending
+  $('settings').disabled=pending
   $('record').disabled=pending
   $('record').classList.toggle('running',rec)
   $('clock').classList.toggle('recording',rec)
@@ -203,7 +207,7 @@ async function capture(live) {
       if (recording()) finish()
       else endLive()
       toast('Die Mikrofonverbindung wurde getrennt.')
-    })
+    },s.input)
     cancelAnimationFrame(frame)
     if (live) backup={...previous,start:chart.start,center:chart.center,span:chart.span,rows:chart.rows}
     s.main=layer({name:live?'Live':'Meine Stimme'})
@@ -227,8 +231,8 @@ async function capture(live) {
     if (backup) endLive()
     else Object.assign(s,previous)
     halt()
-    toast(e.name==='NotAllowedError' ? 'Kein Mikrofonzugriff. Erlaube das Mikrofon in den Website-Einstellungen.' :
-      'Mikrofon nicht verfügbar. Prüfe das Eingabegerät und die Browserfreigabe.',5500)
+    toast(microphoneError(e),5500)
+    return e
   } finally {
     pending=false
     controls()
@@ -273,7 +277,10 @@ function reset() {
   chart.fit()
   controls()
 }
-$('in').onclick=()=>chart.zoom(1.25)
+$('in').onclick=()=>{
+  if (s.hz) chart.center=midi(s.hz)
+  chart.zoom(1.25)
+}
 $('out').onclick=()=>chart.zoom(.8)
 $('fit').onclick=()=>chart.fit()
 $('full').onclick=async()=>{
@@ -535,7 +542,9 @@ function mixer() {
       strip.append(row)
     }
     if (track.duration && !listening()) {
-      const download=button('Referenz exportieren','download',()=>exportDialog(track,s.loop,show))
+      const download=button('Referenz exportieren','download',()=>{
+        exportDialog({...track,points:curveFor(track,s.harmonics)},s.loop,show)
+      })
       strip.firstElementChild.insertBefore(download,strip.querySelector('button[title="Referenz entfernen"]'))
     }
     content.append(strip)
@@ -545,6 +554,24 @@ function mixer() {
 $('mixer').onclick=mixer
 $('settings').onclick=()=>{
   show('Einstellungen','')
+  microphonePanel(content,engine,s.input,async id=>{
+    s.input=id
+    if (s.mode==='live') {
+      endLive()
+      const error=await capture(true)
+      if (error) throw error
+    }
+  },recording())
+  content.insertAdjacentHTML('beforeend',`<div class="strip">
+    <label>Obertonkorrektur<input type="checkbox" id="harmonics"></label>
+    <p>Prüft Tonsprünge in Aufnahmen und Referenzen anhand der Tonspur.</p>
+  </div>`)
+  $('harmonics').checked=s.harmonics
+  $('harmonics').onchange=e=>{
+    s.harmonics=e.target.checked
+    try { localStorage.setItem('tonaal.harmonics',Number(s.harmonics)) } catch { /* session only */ }
+    render()
+  }
   for (const [id,name,min,max,step] of [['smooth','Glättung',0,200,5],['correction','Latenzkorrektur',-250,500,5]]) {
     const item=document.createElement('div')
     item.innerHTML=`<label for="${id}">${name}<output></output></label><input id="${id}" type="range" min="${min}" max="${max}" step="${step}">`

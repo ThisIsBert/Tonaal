@@ -50,12 +50,16 @@ export function detector(rate) {
   const signal = new Float32Array(size + maxLag + 1)
   const diff = new Float32Array(maxLag + 1)
   const window = new Float32Array(signal.length * stride)
-  function push(block) {
+  let filled=0
+  function measure(block) {
     if (block.length >= window.length) window.set(block.subarray(block.length-window.length))
     else {
       window.copyWithin(0, block.length)
       window.set(block, window.length - block.length)
     }
+    // Initial zero padding biases the difference test toward short lags.
+    filled=Math.min(window.length,filled+block.length)
+    if (filled<window.length) return null
     let energy = 0
     for (let i=0,k=0; i<signal.length; i++) {
       let v = 0
@@ -64,7 +68,7 @@ export function detector(rate) {
       energy += signal[i] ** 2
     }
     if (energy / signal.length < .000012) return null
-    let cumulative = 0
+    let cumulative = 0, first=0, best=0, error=Infinity
     diff[0] = 1
     for (let lag=1; lag<=maxLag; lag++) {
       let d = 0
@@ -74,11 +78,38 @@ export function detector(rate) {
       const k = lag - 1
       if (k >= minLag && diff[k] < .16 && diff[k] < diff[lag] && diff[k] <= diff[k-1]) {
         const shift = .5 * (diff[k-1]-diff[lag]) / (diff[k-1]+diff[lag]-2*diff[k])
-        const hz = sr / (k + shift)
-        return hz < 58 || hz > 1400 ? null : hz
+        const period=k+shift
+        // A loud second or third harmonic can pass YIN's first threshold.
+        // Compare the interpolated minima to avoid a bias toward longer lags.
+        const score=Math.max(0,diff[k]+.25*(diff[lag]-diff[k-1])*shift)
+        if (!first) first=period
+        const multiple=Math.round(period/first)
+        if (!best || (multiple>=2 && multiple<=3 && Math.abs(period/first-multiple)<.08 &&
+            score<error*.65 && score+.012<error)) {
+          best=period
+          error=score
+        }
       }
+      if (first && (error<.012 || lag>first*3.1+1)) break
     }
-    return null
+    const hz=sr/best
+    return hz>=58 && hz<=1400 ? hz : null
+  }
+  // Skip at most two ambiguous 20 ms frames. Then accept a new register,
+  // even when a real octave leap follows a sustained note.
+  let previous=null, elapsed=0
+  function push(block) {
+    const hz=measure(block)
+    elapsed+=block.length/rate
+    if (!hz) return null
+    if (previous && elapsed<=.042) {
+      const ratio=Math.max(hz/previous,previous/hz)
+      const harmonic=Math.round(ratio)
+      if ((harmonic===2 || harmonic===3) && Math.abs(ratio/harmonic-1)<.09) return null
+    }
+    previous=hz
+    elapsed=0
+    return hz
   }
   return { push, delay: window.length / rate / 2 }
 }

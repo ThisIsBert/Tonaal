@@ -1,4 +1,5 @@
 import {black, clamp, indexAt, midi, noteName, smoothedNote} from './pitch.js'
+import {curveFor} from './harmonics.js'
 
 const mint = '#47ebce'
 const gap = .08
@@ -52,7 +53,7 @@ export class Chart {
     this.span = Math.max(.35,total(this.s) || 10)
     let low = Infinity, high = -Infinity
     for (const track of [this.s.main,...this.s.refs]) {
-      for (const point of track.points) {
+      for (const point of curveFor(track,this.s.harmonics)) {
         if (!point.hz) continue
         const n = midi(point.hz)+12*track.octave
         low = Math.min(low,n)
@@ -184,7 +185,7 @@ export class Chart {
   }
   curve(track,main) {
     const {ctx:c,s} = this
-    const points = track.points
+    const points = curveFor(track,s.harmonics)
     c.save()
     c.strokeStyle = track.color
     c.lineCap = c.lineJoin = 'round'

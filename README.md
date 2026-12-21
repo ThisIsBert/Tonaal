@@ -10,6 +10,16 @@
 - **Grafik** ziehen, mit zwei Fingern oder dem Mausrad zoomen. Für getrennten Zeit- und Tonhöhenzoom die Finger horizontal bzw. vertikal bewegen. Zum Springen in die Zeitachse tippen. Die Taste neben dem Plus passt die Ansicht ein.
 - **Schleife** aktivieren und an den beiden Rändern aufziehen. Ziehe zwischen den Rändern, um die ganze Auswahl zu verschieben. Die Schleife gilt für die Wiedergabe.
 
+## Mikrofon und Tonhöhenanzeige
+
+Über **Einstellungen → Mikrofon** wählst du den Eingang aus. Mit **Mikrofon testen** kannst du den Zugriff erlauben, den vom Browser gemeldeten Gerätenamen prüfen und den Pegel beobachten. Es wird dabei nichts gespeichert. Schließen beendet den Test. Ein bereits laufendes Live-Mikrofon bleibt aktiv.
+
+Die Auswahl bleibt nach Möglichkeit lokal gespeichert. Tonaal zeigt nur die vom Browser angebotenen Eingänge. Ist dein gewähltes Mikrofon nicht mehr verfügbar, wähle **Systemstandard** oder einen anderen Eingang. Die Wiedergabe folgt den Audioeinstellungen des Geräts. Du kannst im Live-Modus wechseln, während einer Aufnahme ist die Auswahl gesperrt.
+
+Die **Obertonkorrektur** prüft beim Öffnen von Aufnahmen und Referenzen mögliche Verwechslungen mit der doppelten oder dreifachen Frequenz. Sie vergleicht den Ton mit seinen Nachbarn und dem Audiosignal. Für den Vergleich mit der Ausgangskurve lässt sie sich abschalten. Dateien und gespeicherte Messpunkte bleiben erhalten. Ein neuer Export übernimmt die gewählte Korrektur. Bei einer reinen Kurvendatei fehlt das Audiosignal für diese Prüfung.
+
+Die Live-Erkennung vergleicht schon während des Singens mehrere mögliche Grundtöne. Bei mehrdeutigen Sprüngen wartet sie kurz auf Bestätigung. Schnelle Verzierungen oder mehrere gleichzeitige Stimmen können die Erkennung weiterhin erschweren.
+
 ## Nachsingen
 
 Über **+ Referenz** kannst du die aktuelle Aufnahme, eine gespeicherte Spur oder eine generierte Übung wählen. Eine Übung kann ein gehaltener Ton, ein Intervall, eine Dur-Tonleiter oder eine kurze Melodie sein. Drücke die rote Taste, um ab dem Anfang mitzusingen. Kopfhörer verhindern, dass das Mikrofon die Referenz aufnimmt.
@@ -53,6 +63,7 @@ GitHub Pages veröffentlicht den Stamm von `main`. Alle App-Pfade sind relativ. 
 
 - `src/capture.js` sammelt im AudioWorklet Mono-Blöcke mit Zeitstempel. `src/audio.js` setzt Segmente, Latenzkorrektur und synchrone Wiedergabe über dieselbe AudioContext-Uhr um.
 - `src/pitch.js` nutzt eine YIN-Variante mit Energie- und Periodizitätsprüfung. Die Kurve enthält aufsteigend geordnete `{ time, hz }`-Punkte in Sekunden ab Spuranfang. `hz: null` unterbricht die Linie. Die Darstellung in `src/chart.js` berechnet die kontinuierliche Halbtonposition erst beim Zeichnen.
+- `src/harmonics.js` prüft mögliche Oktav- und Obertonfehler anhand der normierten Autokorrelation. Die Korrektur läuft lokal auch bei älteren Referenzen ohne erneuten RMVPE-Durchlauf.
 - `src/store.js` speichert Metadaten, Kurven und Audio (Float32-PCM, optional mit rechtem Kanal) in getrennten Objektspeichern innerhalb einer Transaktion. `src/portable.js` beschreibt das versionierte Austauschformat mit optionalem PCM16-Audio. Eine Minute Stereo bei 44,1 kHz belegt knapp 21 MB in IndexedDB und 11 MB im Export.
 - `src/media.js` erzeugt eine Mono-Kopie mit 16 kHz. `src/analysis-worker.js` verwendet ONNX Runtime Web auf der CPU (WebAssembly, ein Thread). `src/rmvpe.js` verarbeitet je 256 Zielbilder mit jeweils 32 Kontextbildern links und rechts. Die Ausgabe hat 10 ms Zeitauflösung. Eingebettete Prüfwerte in `src/model.js` sichern Modellversion und Laufzeit ab.
 

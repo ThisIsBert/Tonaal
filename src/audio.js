@@ -1,5 +1,19 @@
 import { detector, frequency, clamp } from './pitch.js'
 
+export function microphoneConstraints(deviceId) {
+  const audio={channelCount:1, echoCancellation:false, noiseSuppression:false, autoGainControl:false}
+  if (deviceId) audio.deviceId={exact:deviceId}
+  return {audio}
+}
+
+export function microphoneError(e) {
+  if (e.name==='NotAllowedError') return 'Kein Mikrofonzugriff. Erlaube das Mikrofon in den Website-Einstellungen.'
+  if (e.name==='OverconstrainedError' || e.name==='NotFoundError') {
+    return 'Mikrofon nicht gefunden. Wähle in den Einstellungen einen anderen Eingang oder den Systemstandard.'
+  }
+  return 'Mikrofon nicht verfügbar. Prüfe das Eingabegerät und die Browserfreigabe.'
+}
+
 // All times in seconds on the same AudioContext clock.
 export class Engine {
   buffers = new WeakMap()
@@ -10,13 +24,11 @@ export class Engine {
     return this.ctx
   }
 
-  async connect(onBlock, lost) {
+  async connect(onBlock, lost, deviceId) {
     const ctx = await this.ready()
     this.module ??= ctx.audioWorklet.addModule(new URL('./capture.js', import.meta.url))
     await this.module
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: {
-      channelCount:1, echoCancellation:false, noiseSuppression:false, autoGainControl:false
-    } })
+    const stream = await navigator.mediaDevices.getUserMedia(microphoneConstraints(deviceId))
     this.stream = stream
     try {
       await this.ready()

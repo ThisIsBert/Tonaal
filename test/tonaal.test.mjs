@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { detector, frequency, midi, smoothedNote, pitchAt, noteName } from '../src/pitch.js'
-import { Take, playbackTime } from '../src/audio.js'
+import { Take, playbackTime, microphoneConstraints } from '../src/audio.js'
+import { correctHarmonics, curveFor } from '../src/harmonics.js'
 import { example } from '../src/example.js'
 import { exercise, exercises } from '../src/exercise.js'
 
@@ -18,6 +19,50 @@ test('German note naming, standard tuning',()=>{
   assert.equal(noteName(71),'H4')
   assert.equal(noteName(60),'C4')
   near(frequency(69),440,.001)
+})
+test('mic selection is exact only for an explicitly selected input',()=>{
+  assert.equal(microphoneConstraints('').audio.deviceId,undefined)
+  assert.deepEqual(microphoneConstraints('mic-a').audio.deviceId,{exact:'mic-a'})
+})
+test('live detector uses the fundamental when the second or third harmonic dominates',()=>{
+  for (const n of [2,3]) {
+    const points=measure(48000,t=>{
+      const phase=t*192*2*Math.PI
+      return .06*Math.sin(phase)+.45*Math.sin(n*phase)
+    })
+    for (const p of points) near(p.hz,192,1)
+  }
+})
+test('real octave leaps settle in both directions',()=>{
+  const points=measure(44100,t=>.5*Math.sin(2*Math.PI*t*(t>=.3&&t<.65?440:220)))
+  for (const p of points) {
+    if (Math.abs(p.time-.3)>.09 && Math.abs(p.time-.65)>.09) near(p.hz,p.time>=.3&&p.time<.65?440:220,1)
+  }
+})
+test('audio evidence repairs short upper partials without changing raw data or gaps',()=>{
+  const rate=16000
+  const samples=Float32Array.from({length:rate},(_,i)=>{
+    const a=2*Math.PI*i/rate*190
+    return .1*Math.sin(a)+.32*Math.sin(2*a)+.3*Math.sin(3*a)
+  })
+  const points=Array.from({length:100},(_,i)=>({
+    time:i*.01,hz:i===68?null:(i===22||i===23?3:i>=45&&i<61?2:1)*(190+Math.sin(i*.3))
+  }))
+  const track={audio:{rate,samples},points}
+  const result=curveFor(track)
+  assert.equal(result[68].hz,null)
+  assert.ok(result.filter(p=>p.hz).every((p)=>Math.abs(p.hz-190)<=1.01))
+  assert.equal(curveFor(track,false),points)
+  assert.ok(points[22].hz>560 && points[52].hz>375)
+  assert.equal(correctHarmonics(points,null),points)
+  assert.deepEqual(correctHarmonics(result,track.audio),result)
+})
+test('a sustained octave in the audio remains an octave in the curve',()=>{
+  const rate=16000
+  const hz=t=>t>=.3 && t<.7 ? 400 : 200
+  const samples=Float32Array.from({length:rate},(_,i)=>.3*Math.sin(2*Math.PI*i/rate*hz(i/rate)))
+  const points=Array.from({length:100},(_,i)=>({time:i/100,hz:hz(i/100)}))
+  assert.deepEqual(correctHarmonics(points,{samples,rate}),points)
 })
 test('continuous pitches from 65 to 1100 Hz, including overtones',()=>{
   for (const rate of [44100,48000,96000]) {
