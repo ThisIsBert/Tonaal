@@ -1,7 +1,8 @@
 export const clamp = (x, min, max) => Math.min(max, Math.max(min, x))
 export const midi = hz => 69 + 12 * Math.log2(hz / 440)
 export const frequency = note => 440 * 2 ** ((note - 69) / 12)
-export const noteName = n => ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','H'][n % 12] + (Math.floor(n/12) - 1)
+const labels = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','H']
+export const noteName = (n,key) => (key?.byPitch[n%12]?.label ?? labels[n%12]) + (Math.floor(n/12) - 1)
 export const black = n => [1,3,6,8,10].includes(n % 12)
 
 export function indexAt(points, time) {

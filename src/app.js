@@ -6,6 +6,7 @@ import { Chart, clock, total } from './chart.js'
 import { Engine, Take, playbackTime, microphoneError } from './audio.js'
 import { microphonePanel, selectedInput } from './microphone.js'
 import { curveFor } from './harmonics.js'
+import { estimateKey, loadKeyChoice, scale } from './tonality.js'
 import * as db from './store.js'
 import { importDialog, exportDialog } from './importer.js'
 
@@ -25,6 +26,8 @@ const s = {
   harmonics:!!pref('harmonics',1), input:selectedInput()
 }
 const chart = new Chart($('chart'), s, { seek, loop:setLoop, key })
+let choice=loadKeyChoice()
+try { choice=loadKeyChoice(JSON.parse(localStorage.getItem('tonaal.key'))) } catch { /* use defaults */ }
 const recording = () => s.mode==='record' || s.mode==='paused'
 const listening = () => recording() || s.mode==='live'
 let take, sync, latest, pending=false, messageId, frame
@@ -49,7 +52,7 @@ function render() {
   s.hz = s.pressed ? frequency(s.pressed) : listening() ? latest : raw && raw * 2 ** active.octave
   const n = s.hz && midi(s.hz)
   const cent = n && Math.round((n-Math.round(n))*100)
-  $('note').textContent=n ? noteName(Math.round(n)) : '–'
+  $('note').textContent=n ? noteName(Math.round(n),s.scale) : '–'
   $('cents').textContent=n ? (cent>0?'+':'')+cent+' ct' : '– ct'
   $('hz').textContent=n ? s.hz.toFixed(1).replace('.',',')+' Hz' : '– Hz'
   $('time').textContent=clock(s.pos)
@@ -58,6 +61,7 @@ function render() {
   chart.draw()
 }
 function controls() {
+  updateTonality()
   const rec=recording(), playing=s.mode==='play', mic=listening()
   const guide=!mic && !s.main.duration && s.refs[0]?.kind ? s.refs[0] : null
   $('trackName').textContent=(guide || s.main).name
@@ -552,6 +556,68 @@ function mixer() {
   if (s.refs.length) content.insertAdjacentHTML('beforeend','<p>Zum Nachsingen die rote Taste drücken. Kopfhörer verhindern, dass die Referenz mit aufgenommen wird.</p>')
 }
 $('mixer').onclick=mixer
+function updateTonality() {
+  // Only analyse completed contours. While singing, follow the first guide.
+  const track=!listening() && s.main.duration ? s.main : s.refs[0]
+  const auto=choice.mode==='auto', manual=choice.mode==='manual'
+  const guess=auto && track ? estimateKey(curveFor(track,s.harmonics)) : null
+  s.scale=manual ? scale(choice.root,choice.type) : guess?.key
+  $('keyName').textContent=s.scale ? (auto?'≈ ':'')+s.scale.name : 'Tonart'
+  $('tonality').classList.toggle('highlight',!!s.scale)
+  label('tonality',s.scale ? 'Tonart wählen · '+(auto?'geschätzt ':'')+s.scale.name : 'Tonart wählen')
+  if (!dialog.open || !$('keyModes')) return
+  for (const btn of $('keyModes').children) btn.setAttribute('aria-pressed',btn.dataset.mode===choice.mode)
+  $('keyOptions').hidden=!manual
+  $('keyMode').value=choice.type
+  $('keyRoot').replaceChildren(...Array.from({length:12},(_,i)=>new Option(scale(i,choice.type).notes[0].name,i)))
+  $('keyRoot').value=choice.root
+  const describe=key=>key.name+(key.type==='harmonic'?' (harmonisch)':'')
+  $('keyInfo').textContent=manual ? 'Tippe auf einen Ton zum Vorhören. Der Grundton ist goldgelb markiert.'
+    : !auto ? 'Die Markierungen sind ausgeschaltet.'
+    : guess ? 'Schätzung für „'+track.name+'“ · '+describe(guess.key)+(guess.alternative?' oder '+describe(guess.alternative):'')
+    : !track ? 'Nach der Aufnahme schätzt Tonaal die Tonart deiner Melodie.'
+    : 'Keine eindeutige Tonart für „'+track.name+'“. Singe eine längere Melodie mit verschiedenen Tönen.'
+  $('keyNotes').hidden=!s.scale
+  $('keyNotes').replaceChildren()
+  if (s.scale) for (const note of s.scale.notes) {
+    const btn=document.createElement('button')
+    btn.textContent=note.name
+    btn.title=note.name+' vorhören'
+    const pitch=48+note.pc+(note.pc<s.scale.root?12:0)
+    btn.onclick=async()=>{
+      try {
+        await engine.tone(pitch)
+        engine.release()
+      } catch { toast('Der Referenzton konnte nicht gestartet werden.') }
+    }
+    $('keyNotes').append(btn)
+  }
+}
+$('tonality').onclick=()=>{
+  show('Tonart',`<div id="keyModes" role="group" aria-label="Tonart anzeigen">
+      <button data-mode="off">Aus</button><button data-mode="auto">Automatisch</button><button data-mode="manual">Manuell</button>
+    </div>
+    <div id="keyOptions">
+      <label>Grundton<select id="keyRoot"></select></label>
+      <label>Tonleiter<select id="keyMode">
+        <option value="major">Dur</option><option value="minor">Moll (natürlich)</option><option value="harmonic">Moll (harmonisch)</option>
+      </select></label>
+    </div>
+    <p id="keyInfo" aria-live="polite"></p>
+    <div id="keyNotes" role="group" aria-label="Töne vorhören"></div>
+    <div class="actions"><button id="keyDone" class="primary">Fertig</button></div>`)
+  function change(part) {
+    Object.assign(choice,part)
+    try { localStorage.setItem('tonaal.key',JSON.stringify(choice)) } catch { /* session only */ }
+    updateTonality()
+    render()
+  }
+  for (const btn of $('keyModes').children) btn.onclick=()=>change({mode:btn.dataset.mode})
+  $('keyMode').onchange=e=>change({type:e.target.value})
+  $('keyRoot').onchange=e=>change({root:Number(e.target.value)})
+  $('keyDone').onclick=()=>dialog.close()
+  updateTonality()
+}
 $('settings').onclick=()=>{
   show('Einstellungen','')
   microphonePanel(content,engine,s.input,async id=>{
@@ -570,6 +636,7 @@ $('settings').onclick=()=>{
   $('harmonics').onchange=e=>{
     s.harmonics=e.target.checked
     try { localStorage.setItem('tonaal.harmonics',Number(s.harmonics)) } catch { /* session only */ }
+    updateTonality()
     render()
   }
   for (const [id,name,min,max,step] of [['smooth','Glättung',0,200,5],['correction','Latenzkorrektur',-250,500,5]]) {

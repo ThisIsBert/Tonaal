@@ -5,6 +5,7 @@
   --edge: #2b2e38;
   --muted: #99a2b3;
   --mint: #47ebce;
+  --gold: #ffd37e;
   --red: #ff5967;
   --side: clamp(16px, 2.5vw, 52px);
   font: 15px/1.35 "Segoe UI", system-ui, sans-serif;
@@ -80,6 +81,19 @@ main, #studio { flex: 1; min-height: 0; display: flex; flex-direction: column }
 #add svg { width: 16px }
 .tools button { color: #b7c0d0 }
 .tools .divider { height: 20px; margin: 0 10px }
+#tonality { font-size: 13px; padding: 0 10px; min-height: 34px; gap: 7px; margin: 0 5px }
+#tonality svg { width: 16px }
+#tonality.highlight, #keyModes [aria-pressed=true] { color: var(--gold); background: #ffcd7017 }
+#keyModes, #keyNotes, #keyOptions { display: grid; gap: 5px }
+#keyModes { grid-template-columns: 1fr 1.65fr 1.2fr; background: #10131a; padding: 4px; border-radius: 12px }
+#keyNotes { grid-template-columns: repeat(7, 1fr) }
+#keyModes button, #keyNotes button { min-width: 0; padding: 0; font-size: 13px }
+#keyNotes button { background: #504532; color: #ffe1a4 }
+#keyNotes button:first-child { background: var(--gold); color: #35260c; font-weight: 700 }
+#keyNotes button:hover { filter: brightness(1.25) }
+#keyOptions { grid-template-columns: .7fr 1.3fr; gap: 12px }
+#keyOptions label { display: grid; color: #b6bece; gap: 6px; grid-template-columns: minmax(0,1fr); min-width: 0 }
+#keyOptions select { width: 100%; color: white; padding: 9px 5px }
 #chart { flex: 1; width: 100%; min-height: 0; touch-action: none; cursor: crosshair }
 footer { height: clamp(102px, 14vh, 140px); flex: none; display: grid; align-items: center; grid-template-columns: 1fr auto 1fr; padding: 0 clamp(0px,1.5vw,26px) }
 .pitch { gap: 15px }
@@ -165,6 +179,9 @@ input[type=checkbox] { accent-color:var(--mint); width:19px; height:19px }
   #mixer { font-size: 13px }
   #add { padding: 0 6px; gap: 3px; font-size: 12px; min-width: 32px }
   .tools button { padding: 0; min-width: 34px }
+  #tonality { padding: 0 7px; font-size: 12px }
+  #layers { gap: 1px }
+  #layers .dot { width: 7px; height: 7px }
   footer { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; height: 144px; padding: 0 7px 14px }
   .transport { grid-area: 2/1/3/3; justify-content: space-evenly }
   #record { width: 62px; height: 62px }
@@ -175,8 +192,16 @@ input[type=checkbox] { accent-color:var(--mint); width:19px; height:19px }
   .timing { gap: 10px }
   .tracks:has(#layers:not(:empty)) #add span { display: none }
 }
+@media(max-width: 520px) {
+  #add span, #tonality svg { display: none }
+  #mixer { padding: 0 3px }
+  #layers .dot + .dot { margin-left: -4px }
+}
 @media(max-width: 380px) {
-  #add span, #mic span { display: none }
+  #mic span { display: none }
+  #tonality { margin: 0 2px }
+  .tools button { min-width: 30px }
+  dialog { padding-inline: 14px }
   .total { display: block; text-align: right }
 }
 @media(max-width: 575px) and (max-height:520px) {

@@ -6,9 +6,15 @@
 
 - **Mikrofon** einschalten und singen. Die Live-Ansicht ist flüchtig. Beim Ausschalten kommt die vorherige Spur zurück.
 - **Rote Taste** zum Aufnehmen drücken. Die Wiedergabetaste pausiert die Aufnahme und setzt sie fort. Die rote Taste beendet sie. Über die Diskette speicherst du deine Spur lokal.
-- **Klaviatur** antippen oder darüberstreichen. Die Stimmung ist A4 = 440 Hz, die Notennamen sind deutsch (H statt B).
+- **Klaviatur** antippen oder darüberstreichen. Die Stimmung ist A4 = 440 Hz, die Notennamen sind deutsch (H und einen Halbton darunter B).
 - **Grafik** ziehen, mit zwei Fingern oder dem Mausrad zoomen. Für getrennten Zeit- und Tonhöhenzoom die Finger horizontal bzw. vertikal bewegen. Zum Springen in die Zeitachse tippen. Die Taste neben dem Plus passt die Ansicht ein.
 - **Schleife** aktivieren und an den beiden Rändern aufziehen. Ziehe zwischen den Rändern, um die ganze Auswahl zu verschieben. Die Schleife gilt für die Wiedergabe.
+
+## Tonart
+
+Tippe über der Grafik auf **Tonart** oder die angezeigte Tonart. Unter **Manuell** wählst du den Grundton und die Tonleiter (Dur, natürliches oder harmonisches Moll). Bei **G-Dur** leuchten G, A, H, C, D, E und Fis auf der Klaviatur und im Raster auf. Der Grundton ist besonders hell markiert. Du kannst die sieben Töne im Dialog einzeln vorhören. Mit **Aus** blendest du die Markierungen aus. Tonaal merkt sich deine Auswahl auf diesem Gerät.
+
+**Automatisch** ist voreingestellt. Nach der Aufnahme oder beim Öffnen einer Spur schätzt Tonaal die Tonart der Melodie und kennzeichnet das Ergebnis mit **≈**. Während du singst oder wenn die Hauptspur leer ist, dient die erste Referenz als Grundlage. Die Schätzung berücksichtigt längere, stabile Töne und den Anfang und Schluss der Melodie. Bei zu wenigen unterschiedlichen Tönen bleibt die Anzeige offen. Parallele Tonarten wie G-Dur und E-Moll teilen sich dieselben Töne. Bei ähnlich guten Treffern nennt der Dialog beide. Die Anzeige verändert weder die Tonhöhenkurve noch das Audio.
 
 ## Mikrofon und Tonhöhenanzeige
 

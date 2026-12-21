@@ -101,8 +101,17 @@ export class Chart {
     c.clip()
     for (let n=low; n<=high; n++) {
       const y = Math.round(this.y(n)-step/2)
-      c.fillStyle = n===selected ? '#47ebce12' : black(n) ? '#0f1219' : '#141720'
+      const inKey=s.scale?.byPitch[n%12], root=n%12===s.scale?.root
+      c.fillStyle = n===selected ? '#15312f' : root ? '#342d20' : inKey ? '#211f1e' : black(n) ? '#0f1219' : '#141720'
       c.fillRect(key,y,w-key,Math.ceil(step)+1)
+      if (inKey) {
+        c.fillStyle=root?'#ffcd70':'#b29865'
+        c.fillRect(key,y,root?5:2,Math.max(1,step-1))
+        if (root) {
+          c.fillStyle='#ffcb6b44'
+          c.fillRect(key,Math.round(this.y(n)),w-key,1)
+        }
+      }
       c.fillStyle = n%12===11 ? '#ffffff1a' : '#ffffff0a'
       c.fillRect(key,y, w-key,1)
     }
@@ -166,7 +175,8 @@ export class Chart {
         const y1 = Math.round(y+step*(!dark && black(n-1) ? 1 : .5))
         const width = dark ? Math.round(key*.57) : key-1
         const active = selected === n
-        c.fillStyle = active ? mint : dark ? '#10131a' : white
+        const scale=this.s.scale, inKey=scale?.byPitch[n%12], root=scale?.root===n%12
+        c.fillStyle = active ? mint : root ? '#ffd37e' : inKey ? (dark?'#342b1e':'#504532') : dark ? '#10131a' : white
         c.beginPath()
         c.roundRect(-3,y0+(dark?step*.065:0),width+3,Math.max(1,y1-y0-(dark?step*.13:1)),dark?4:2)
         c.fill()
@@ -174,11 +184,11 @@ export class Chart {
           c.strokeStyle = '#07080c'
           c.stroke()
         }
-        if (step < 13 && dark && !active || step < 8 && n%12 && !active) continue
-        c.fillStyle = active ? '#092b28' : dark ? '#919aaa' : '#e1e6ef'
-        c.font = (active?'700 ':'550 ')+(dark?font*.9:font)+'px "Segoe UI",sans-serif'
+        if (!root && !active && ((step<13 && dark && !inKey) || (step<8 && (scale || n%12)))) continue
+        c.fillStyle = active ? '#092b28' : root ? '#35260c' : inKey ? '#ffe1a4' : scale ? '#8690a2' : dark ? '#919aaa' : '#e1e6ef'
+        c.font = (active||root?'700 ':'550 ')+(dark?font*.9:font)+'px "Segoe UI",sans-serif'
         c.textAlign = dark ? 'center':'right'
-        c.fillText(noteName(n),dark?width*.5:width-(key<60?4:9),y)
+        c.fillText(noteName(n,scale),dark?width*.5:width-(key<60?4:9),y)
       }
     }
     c.restore()

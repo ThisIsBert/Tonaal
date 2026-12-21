@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { detector, frequency, midi, smoothedNote, pitchAt, noteName } from '../src/pitch.js'
 import { Take, playbackTime, microphoneConstraints } from '../src/audio.js'
 import { correctHarmonics, curveFor } from '../src/harmonics.js'
+import { estimateKey, scale, loadKeyChoice } from '../src/tonality.js'
 import { example } from '../src/example.js'
 import { exercise, exercises } from '../src/exercise.js'
 
@@ -19,6 +20,50 @@ test('German note naming, standard tuning',()=>{
   assert.equal(noteName(71),'H4')
   assert.equal(noteName(60),'C4')
   near(frequency(69),440,.001)
+})
+test('key names follow German spelling, including H, B and accidentals',()=>{
+  assert.deepEqual(scale(7).notes.map(n=>n.name),['G','A','H','C','D','E','Fis'])
+  assert.equal(noteName(66,scale(7)),'F♯4')
+  assert.equal(noteName(70,scale(5)),'B4')
+  assert.equal(noteName(63,scale(7,'minor')),'E♭4')
+  assert.equal(noteName(70),'A♯4')
+  assert.equal(scale(4,'minor').name,'E-Moll')
+  assert.deepEqual(scale(7,'harmonic').notes.map(n=>n.name),['G','A','B','C','D','Es','Fis'])
+  assert.equal(scale(8,'harmonic').notes[6].name,'Fisis')
+  assert.equal(scale(10).name,'B-Dur')
+  assert.equal(scale(11).name,'H-Dur')
+})
+function sung(root,steps) {
+  return steps.flatMap((step,i)=>Array.from({length:25},(_,j)=>({
+    time:i*.5+j*.02, hz:j===24 ? null : frequency(root+step+.25*Math.sin(j*.7))
+  })))
+}
+test('major, natural and harmonic minor are recognised in every key with vibrato and rests',()=>{
+  for (const type of ['major','minor','harmonic']) for (let root=0;root<12;root++) {
+    const steps=type==='major' ? [0,2,4,5,7,9,11] : [0,2,3,5,7,8,type==='minor'?10:11]
+    const expected=scale(root,type)
+    assert.deepEqual(expected.notes.map(n=>n.pc),steps.map(step=>(root+step)%12))
+    assert.equal(expected.byPitch.filter(Boolean).length,7)
+    const points=sung(48+root,[...steps,12])
+    const before=structuredClone(points)
+    assert.equal(estimateKey(points).key.name,expected.name)
+    assert.equal(estimateKey(points).key.type,type)
+    assert.deepEqual(points,before)
+  }
+})
+test('key estimates are optional and distinguish ambiguous relative keys',()=>{
+  assert.equal(estimateKey([]),null)
+  assert.equal(estimateKey(exercise('hold',55).points),null)
+  assert.equal(estimateKey(sung(55,[0,4,7,12,16,19])),null)
+  assert.equal(estimateKey(sung(55,Array.from({length:12},(_,i)=>i))),null)
+  const {key,alternative}=estimateKey(sung(55,[7,0,9,5,11,2,4]))
+  assert.deepEqual([key.name,alternative.name].sort(),['E-Moll','G-Dur'])
+})
+test('manual key choices persist safely alongside automatic and disabled modes',()=>{
+  const stored={mode:'manual',root:0,type:'harmonic'}
+  assert.deepEqual(loadKeyChoice(stored),stored)
+  assert.deepEqual(loadKeyChoice({mode:'other',root:12,type:'invalid'}),{mode:'auto',root:7,type:'major'})
+  assert.equal(loadKeyChoice({mode:'off'}).mode,'off')
 })
 test('mic selection is exact only for an explicitly selected input',()=>{
   assert.equal(microphoneConstraints('').audio.deviceId,undefined)
